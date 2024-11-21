@@ -68,6 +68,7 @@ Options:
       Most formats can also be prefixex by `svg-`, e.g. `svg-fame`.
   --log=<lvl>    FATAL|CRITICAL|ERROR|WARN(ING)|[default: INFO]|DEBUG|NOTSET.
 """
+import codecs
 import logging
 import os
 import re
@@ -291,6 +292,25 @@ def _author_revs(git_cmd, branch, filters):
     return revs
 
 
+_RE_EOL_LINE = re.compile(r'^(?P<eol_index>[^ \t]+)+\s+(?P<eol_worktree>[^ \t]+)\s+(?P<attr>[^ \t]+)\s+(?P<fpath>.*)$')
+
+
+def detect_bom(path: str, default=None):
+    with open(path, 'rb') as f:
+        raw = f.read(4) # will read less if the file is smaller
+
+    # BOM_UTF32_LE's start is equal to BOM_UTF16_LE so need to try the former first
+    for enc, boms in (
+        ('utf-8-sig', (codecs.BOM_UTF8,)),
+        ('utf-32', (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)),
+        ('utf-16', (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    ):
+        if any(raw.startswith(bom) for bom in boms):
+            return enc
+
+    return default
+
+
 def _get_auth_stats(gitdir, branch="HEAD", since=None, include_files=None, exclude_files=None, silent_progress=False,
                     ignore_whitespace=False, M=False, C=False, warn_binary=False, bytype=False, show=None,
                     prefix_gitdir=False, churn=None, ignore_revs=(), ignore_revs_file=None, ignore_authors=(),
@@ -302,17 +322,34 @@ def _get_auth_stats(gitdir, branch="HEAD", since=None, include_files=None, exclu
     log_binary = getattr(log, "warning" if warn_binary else "debug")
     git_cmd = ["git", "-C", gitdir]
     log.debug("base command:%s", git_cmd)
-    file_list = check_output(git_cmd + ["ls-files", "--with-tree", branch]).strip().split('\n')
-    text_file_list = check_output(git_cmd + ["grep", "-I", "--name-only", ".", branch]).strip()
-    text_file_list = set(re.sub(f"^{re.escape(branch)}:", "", text_file_list, flags=re.M).split('\n'))
-    if not hasattr(include_files, 'search'):
-        file_list = [i for i in file_list if (not include_files or (i in include_files)) if i not in exclude_files]
-    else:
-        file_list = [i for i in file_list if include_files.search(i) if not (exclude_files and exclude_files.search(i))]
-    for fname in file_list:
-        if fname not in text_file_list:
-            log_binary("binary:%s", fname.strip())
-    file_list = [f for f in file_list if f in text_file_list] # preserve order
+    file_list = check_output(git_cmd + ["ls-files", "--eol", "--with-tree", branch]).strip().splitlines()
+    binary_file_list = []
+    text_file_list = []
+    for f in file_list:
+        m = _RE_EOL_LINE.match(f)
+        fpath = m['fpath']
+
+        if not hasattr(include_files, 'search'):
+            if (include_files and fpath not in include_files) or fpath in exclude_files:
+                continue
+        elif (not include_files.search(fpath)) or (exclude_files and exclude_files.search(fpath)):
+            continue
+
+        if m['eol_worktree'] == 'w/-text':
+            binary_file_list.append(fpath)
+        else:
+            text_file_list.append(fpath)
+
+    # we need to inspect if the binary_files are unicode
+    for f in list(binary_file_list):
+        if detect_bom(f):
+            binary_file_list.remove(f)
+            text_file_list.append(f)
+
+    for fname in binary_file_list:
+        getattr(log, "warn" if warn_binary else "debug")("binary:%s", fname.strip())
+
+    file_list = text_file_list # preserve order
     log.log(logging.NOTSET, "files:%s", file_list)
     churn = churn or set()
 
