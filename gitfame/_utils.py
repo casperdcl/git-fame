@@ -45,7 +45,7 @@ class TqdmStream:
 def check_output(*a, **k):
     log.debug(' '.join(a[0][3:]))
     k.setdefault('stdout', subprocess.PIPE)
-    with subprocess.Popen(*a, **k) as proc:  # nosec B603
+    with subprocess.Popen(*a, **k) as proc: # nosec B603
         if proc.stdin or proc.stderr or not isinstance(proc.stdout, (BufferedIOBase, RawIOBase)):
             return proc.communicate()[0].decode('utf-8', errors='replace')
         proc.stdout = TextIOWrapper(proc.stdout, encoding='utf-8', errors='replace', newline='\n')
