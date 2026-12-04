@@ -2,6 +2,7 @@ import logging
 import subprocess
 import sys
 from functools import partial
+from io import BufferedIOBase, RawIOBase, TextIOWrapper
 
 from tqdm import tqdm as tqdm_std
 from tqdm.utils import _screen_shape_wrapper
@@ -44,7 +45,14 @@ class TqdmStream:
 def check_output(*a, **k):
     log.debug(' '.join(a[0][3:]))
     k.setdefault('stdout', subprocess.PIPE)
-    return subprocess.Popen(*a, **k).communicate()[0].decode('utf-8', errors='replace') # nosec B603
+    with subprocess.Popen(*a, **k) as proc: # nosec B603
+        if proc.stdin or proc.stderr or not isinstance(proc.stdout, (BufferedIOBase, RawIOBase)):
+            return proc.communicate()[0].decode('utf-8', errors='replace')
+        proc.stdout = TextIOWrapper(proc.stdout, encoding='utf-8', errors='replace', newline='\n')
+        output = ''
+        while chunk := proc.stdout.read(32 * 1024):
+            output += chunk
+        return output
 
 
 def get_mapper(max_workers=None, **tqdm_kwargs):
