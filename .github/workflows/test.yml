@@ -104,9 +104,9 @@ jobs:
     - name: Docker push GitHub
       uses: elgohr/Publish-Docker-Github-Action@master
       with:
-        name: ${{ github.repository }}/git-fame
+        name: ${{ github.repository }}
         tags: ${{ steps.collect_assets.outputs.docker_tags }}
         password: ${{ github.token }}
         username: ${{ github.actor }}
-        registry: docker.pkg.github.com
+        registry: ghcr.io
         no_push: ${{ steps.collect_assets.outputs.docker_tags == '' }}
