@@ -68,6 +68,7 @@ Options:
       Most formats can also be prefixex by `svg-`, e.g. `svg-fame`.
   --log=<lvl>    FATAL|CRITICAL|ERROR|WARN(ING)|[default: INFO]|DEBUG|NOTSET.
 """
+import codecs
 import logging
 import os
 import re
@@ -102,10 +103,8 @@ RE_AUTHS_BLAME = re.compile(r'^(\w+) \d+ \d+ (\d+)\nauthor (.+?)\nauthor-mail <(
 RE_NCOM_AUTH_EM = re.compile(r'^\s*(\d+)\s+(.*?)\s+<(.*)>\s*$', flags=re.M)
 RE_BLAME_BOUNDS = re.compile(r'^\w+\s+\d+\s+\d+(\s+\d+)?\s*$[^\t]*?^boundary\s*$[^\t]*?^\t.*?$\r?\n',
                              flags=re.M | re.DOTALL)
-# processing `log --format="aN%aN aE%aE at%at H%H" --numstat`
-RE_AUTHS_LOG = re.compile(r"^aN(.+?) aE(.*?) at(\d+) H(\w+)\n\n", flags=re.M)
-RE_STAT_BINARY = re.compile(r"^\s*?-\s*-.*?\n", flags=re.M)
-RE_RENAME = re.compile(r"\{.+? => (.+?)\}")
+# processing `log --format="aN%aN aE%aE at%at H%H"`
+RE_AUTHS_LOG = re.compile(r"^aN(.+?) aE(.*?) at(\d+) H(\w+)$")
 # finds all non-escaped commas
 # NB: does not support escaping of escaped character
 RE_CSPILT = re.compile(r'(?<!\\),')
@@ -291,6 +290,16 @@ def _author_revs(git_cmd, branch, filters):
     return revs
 
 
+def detect_bom(fname, default=None):
+    with open(fname, 'rb') as f:
+        raw = f.read(4)
+    for enc, boms in (('utf-8-sig', (codecs.BOM_UTF8,)), ('utf-32', (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)),
+                      ('utf-16', (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))):
+        if any(raw.startswith(bom) for bom in boms):
+            return enc
+    return default
+
+
 def _get_auth_stats(gitdir, branch="HEAD", since=None, include_files=None, exclude_files=None, silent_progress=False,
                     ignore_whitespace=False, M=False, C=False, warn_binary=False, bytype=False, show=None,
                     prefix_gitdir=False, churn=None, ignore_revs=(), ignore_revs_file=None, ignore_authors=(),
@@ -302,17 +311,30 @@ def _get_auth_stats(gitdir, branch="HEAD", since=None, include_files=None, exclu
     log_binary = getattr(log, "warning" if warn_binary else "debug")
     git_cmd = ["git", "-C", gitdir]
     log.debug("base command:%s", git_cmd)
-    file_list = check_output(git_cmd + ["ls-files", "--with-tree", branch]).strip().split('\n')
-    text_file_list = check_output(git_cmd + ["grep", "-I", "--name-only", ".", branch]).strip()
-    text_file_list = set(re.sub(f"^{re.escape(branch)}:", "", text_file_list, flags=re.M).split('\n'))
-    if not hasattr(include_files, 'search'):
-        file_list = [i for i in file_list if (not include_files or (i in include_files)) if i not in exclude_files]
-    else:
-        file_list = [i for i in file_list if include_files.search(i) if not (exclude_files and exclude_files.search(i))]
-    for fname in file_list:
-        if fname not in text_file_list:
-            log_binary("binary:%s", fname.strip())
-    file_list = [f for f in file_list if f in text_file_list] # preserve order
+    file_list = check_output(
+        git_cmd +
+        ['ls-files', '-z', "--format=%(eolinfo:index)|%(eolinfo:worktree)|%(eolattr)|%(path)", '--with-tree', branch]
+    ).split('\0')[:-1]
+    binary_file_list = []
+    text_file_list = []
+    for f in file_list:
+        _, eol_worktree, _, fpath = f.split('|', 3)
+        if not hasattr(include_files, 'search'):
+            if (include_files and fpath not in include_files) or fpath in exclude_files:
+                continue
+        elif (not include_files.search(fpath)) or (exclude_files and exclude_files.search(fpath)):
+            continue
+        if eol_worktree == '-text':
+            binary_file_list.append(fpath)
+        else:
+            text_file_list.append(fpath)
+    for f in list(binary_file_list):
+        if detect_bom(os.path.join(gitdir, f)):
+            binary_file_list.remove(f)
+            text_file_list.append(f)
+    for fname in binary_file_list:
+        log_binary("binary:%s", fname)
+    file_list = text_file_list
     log.log(logging.NOTSET, "files:%s", file_list)
     churn = churn or set()
 
@@ -323,7 +345,7 @@ def _get_auth_stats(gitdir, branch="HEAD", since=None, include_files=None, exclu
         if ignore_revs_file:
             base_cmd.extend(["--ignore-revs-file", ignore_revs_file])
     else:
-        base_cmd = git_cmd + ["log", "--format=aN%aN aE%aE at%at H%H", "--numstat"] + since + until
+        base_cmd = git_cmd + ['log', "--format=aN%aN aE%aE at%at H%H", '--numstat', '-z'] + since + until
     sha2auths = _get_coauthors(git_cmd, branch, auth, since, until) if auth != 'git' else {}
 
     if ignore_whitespace:
@@ -380,30 +402,34 @@ def _get_auth_stats(gitdir, branch="HEAD", since=None, include_files=None, exclu
 
     else:
         with tqdm(total=1, desc=gitdir if prefix_gitdir else "Processing", disable=silent_progress, unit="repo") as t:
-            blame_out = check_output(base_cmd + [branch], stderr=subprocess.STDOUT)
+            log_out = check_output(base_cmd + [branch], stderr=subprocess.STDOUT)
             t.update()
-        log.log(logging.NOTSET, blame_out)
+        log.log(logging.NOTSET, log_out)
 
-        # Strip binary files
-        for fname in dict.fromkeys(RE_STAT_BINARY.findall(blame_out)):
-            log_binary("binary:%s", fname.strip())
-        blame_out = RE_STAT_BINARY.sub('', blame_out)
-
-        blame_out = RE_AUTHS_LOG.split(blame_out)
-        blame_out = zip(*(blame_out[i::5] for i in range(1, 6)))
-        for name, email, tstamp, sha, fnames in blame_out:
+        records = [i.strip('\n') for i in log_out.split('\0')]
+        for i, rec in enumerate(records):
+            if not (m := RE_AUTHS_LOG.match(rec)):
+                continue
+            name, email, tstamp, sha = m.groups()
             auths = sha2auths[sha][1] if sha in sha2auths else [f'{name} <{email}>']
-            fnames = fnames.split('\naN', 1)[0]
-            for i in fnames.strip().split('\n'):
-                try:
-                    inss, dels, fname = i.split('\t')
-                except ValueError:
-                    log.warning(i)
-                else:
-                    if (fname := RE_RENAME.sub(r'\\2', fname)) in file_list:
-                        loc = int(inss) if churn & CHURN_INS and inss else 0
-                        loc += int(dels) if churn & CHURN_DEL and dels else 0
-                        stats_append(fname, auths, loc, tstamp)
+            j = i + 1
+            while j < len(records) and not RE_AUTHS_LOG.match(records[j]):
+                if not records[j]: # empty commit
+                    j += 1
+                    continue
+                inss, dels, *fnames = records[j].split('\t')
+                if fnames and fnames[0]:
+                    fname = fnames[0]
+                else:              # rename: following records hold old & new paths
+                    fname = records[j + 2]
+                    j += 2
+                if inss == '-':
+                    log_binary("binary:%s", fname)
+                elif fname in file_list:
+                    loc = int(inss) if churn & CHURN_INS and inss else 0
+                    loc += int(dels) if churn & CHURN_DEL and dels else 0
+                    stats_append(fname, auths, loc, tstamp)
+                j += 1
 
     # quickly count commits (even if no surviving loc)
     log.log(logging.NOTSET, "authors:%s", list(auth_stats.keys()))
