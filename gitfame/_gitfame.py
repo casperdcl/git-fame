@@ -252,7 +252,10 @@ def tabulate(auth_stats, stats_tot, sort='loc', bytype=False, backend='md', cost
         raise ValueError(f"Unknown backend:{backend}")
     log.debug("backend:tabulate:%s", backend)
     COL_LENS = [max(map(len, map(Str, col))) for col in zip(COL_NAMES, *tab)]
-    COL_LENS[0] = min(width - sum(COL_LENS[1:]) - len(COL_LENS) * 3 - 4, COL_LENS[0])
+    # probe real width (work-around astanin/python-tabulate#354)
+    probe = tabber.tabulate([['x' * i for i in COL_LENS]], COL_NAMES, tablefmt=backend)
+    chrome = max(map(len, probe.splitlines())) - sum(COL_LENS)
+    COL_LENS[0] = min(width - sum(COL_LENS[1:]) - chrome, COL_LENS[0])
     tab = [[i[0][:COL_LENS[0]]] + i[1:] for i in tab]
     table = tabber.tabulate(tab, COL_NAMES, tablefmt=backend, floatfmt='.0f')
     if svg:

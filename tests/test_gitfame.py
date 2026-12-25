@@ -63,6 +63,16 @@ def test_tabulate():
     assert "Not Committed Yet" not in _gitfame.tabulate(auth_stats, stats_tot, min_sort_val=76)
 
 
+@mark.parametrize('backend', ('fame', 'pipe', 'grid', 'fancy_grid', 'double_grid', 'simple', 'plain', 'rst',
+                              'pretty', 'psql', 'orgtbl', 'presto', 'github', 'rounded_outline', 'simple_outline'))
+def test_tabulate_width(backend):
+    """Table must fit `width`"""
+    nat = max(map(len, _gitfame.tabulate(auth_stats, stats_tot, backend=backend, width=1 << 20).splitlines()))
+    for width in (nat - 2, nat - 5, nat - 10):
+        out = _gitfame.tabulate(auth_stats, stats_tot, backend=backend, width=width)
+        assert max(map(len, out.splitlines())) <= width
+
+
 def test_tabulate_cost():
     """Test cost estimates"""
     assert (_gitfame.tabulate(auth_stats, stats_tot, cost={"hours", "months"}, width=256) == dedent("""\
