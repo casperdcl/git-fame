@@ -1,8 +1,8 @@
+import codecs
 import logging
 import subprocess
 import sys
 from functools import partial
-from io import BufferedIOBase, RawIOBase, TextIOWrapper
 
 from tqdm import tqdm as tqdm_std
 from tqdm.utils import _screen_shape_wrapper
@@ -46,11 +46,10 @@ def check_output(*a, **k):
     log.debug(' '.join(a[0][3:]))
     k.setdefault('stdout', subprocess.PIPE)
     with subprocess.Popen(*a, **k) as proc: # nosec B603
-        if proc.stdin or proc.stderr or not isinstance(proc.stdout, (BufferedIOBase, RawIOBase)):
+        if proc.stdin or proc.stderr or proc.stdout is None:
             return proc.communicate()[0].decode('utf-8', errors='replace')
-        proc.stdout = TextIOWrapper(proc.stdout, encoding='utf-8', errors='replace', newline='\n')
         output = ''
-        while chunk := proc.stdout.read(32 * 1024):
+        for chunk in codecs.iterdecode(iter(lambda: proc.stdout.read(32 * 1024), b''), 'utf-8', errors='replace'):
             output += chunk
         return output
 
