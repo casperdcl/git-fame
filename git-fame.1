@@ -1,0 +1,79 @@
+.TH GIT-FAME 1
+.SH NAME
+git\-fame \- summarize contributions to Git repositories
+.SH DESCRIPTION
+List repository contributors, sorted by lines of code, commits, files, or time estimates.
+.SH USAGE
+.nf
+Usage:
+  git\-fame [\-\-help | options] [<gitdir>...]
+
+Arguments:
+  <gitdir>       Git directory [default: ./].
+                 May be specified multiple times to aggregate across
+                 multiple repositories.
+
+Options:
+  \-h, \-\-help     Print this help and exit.
+  \-v, \-\-version  Print module version and exit.
+  \-\-branch=<b>   Branch or tag [default: HEAD] up to which to check.
+  \-\-sort=<key>   [default: loc]|commits|files|hours|months.
+  \-\-min=<val>    Minimum value (of `\-\-sort` key) to show [default: 0:int].
+  \-\-loc=<type>   surv(iving)|ins(ertions)|del(etions)
+                 What `loc` represents. Use 'ins,del' to count both.
+                 defaults to 'surviving' unless `\-\-cost` is specified.
+  \-\-excl=<f>     Excluded files (default: None).
+                 In no\-regex mode, may be a comma\-separated list.
+                 Escape (\e,) for a literal comma (may require \e\e, in shell).
+  \-\-incl=<f>     Included files [default: .*]. See `\-\-excl` for format.
+  \-\-since=<date>  Date from which to check. Can be absolute (eg: 1970\-01\-31)
+                  or relative to now (eg: 3.weeks).
+  \-\-until=<date>  Date to which to check. See `\-\-since` for format.
+  \-\-cost=<method>  Include time cost in person\-months (COCOMO) or
+                   person\-hours (based on author times).
+                   Methods: month(s)|cocomo|hour(s).
+                   May be multiple comma\-separated values.
+                   Alters `\-\-loc` default to imply 'ins' (COCOMO) or
+                   'ins,del' (hours).
+  \-R, \-\-recurse  Recursively find repositories & submodules within <gitdir>.
+  \-n, \-\-no\-regex  Treat `\-\-incl`, `\-\-excl` & `\-\-ignore\-author` as
+                  comma\-separated exact matches rather than regular
+                  expressions [default: False].
+                  NB: if regex is enabled ',' is equivalent to '|'.
+  \-s, \-\-silent\-progress    Suppress `tqdm` [default: False].
+  \-j=<n>, \-\-jobs=<n>  Number of concurrent `git blame` threads per <gitfir>
+                      [default: 0:int]: automatic.
+  \-\-warn\-binary  Don't silently skip files which appear to be binary data
+                 [default: False].
+  \-\-auth=<strat>  Credit commit trailers (`Co\-authored\-by`, `Assisted\-by`):
+                  [default: git]|first|share, i.e.: only use 'git' author,
+                  only use 'first' trailer, or 'share' equally with git &
+                  all trailers.
+  \-\-show=<info>  Author information to show [default: name]|email.
+                 Use 'name,email' to show both.
+  \-e, \-\-show\-email  Shortcut for `\-\-show=email`.
+  \-\-enum         Show row numbers [default: False].
+  \-t, \-\-bytype             Show stats per file extension [default: False].
+  \-w, \-\-ignore\-whitespace  Ignore whitespace when comparing the parent's
+                           version and the child's to find where the lines
+                           came from [default: False].
+  \-M             Detect intra\-file line moves and copies [default: False].
+  \-C             Detect inter\-file line moves and copies [default: False].
+  \-\-ignore\-rev=<rev>      Ignore changes made by the given revision
+                          (requires `\-\-loc=surviving`).
+                          May be a comma\-separated list.
+  \-\-ignore\-revs\-file=<f>  Ignore revisions listed in the given file
+                          (requires `\-\-loc=surviving`).
+  \-\-ignore\-author=<auth>  Ignore revisions from this author regex
+                          (requires `\-\-loc=surviving`).
+                          In no\-regex mode, may be a comma\-separated list.
+                          Escape (\e,) for a literal comma (may require \e\e, in shell).
+  \-\-format=<format>        Table format
+      fame|svg|[default: md]|yaml|json|csv|tsv.
+      Any `tabulate.tabulate_formats` is also accepted.
+      Most formats can also be prefixex by `svg\-`, e.g. `svg\-fame`.
+  \-\-log=<lvl>    FATAL|CRITICAL|ERROR|WARN(ING)|[default: INFO]|DEBUG|NOTSET.
+.fi
+.SH SEE ALSO
+.BR git (1),
+.BR git-blame (1)

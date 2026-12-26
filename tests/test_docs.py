@@ -16,3 +16,9 @@ def test_readme():
             else:
                 break
     assert dedent(doc).strip() == _gitfame.__doc__.strip()
+
+
+def test_manpage_help():
+    manual = (Path(__file__).parent.parent / 'git-fame.1').read_text(encoding='utf-8')
+    help_text = manual.split('.nf\n', 1)[1].split('\n.fi', 1)[0]
+    assert help_text.replace(r'\e', '\\').replace(r'\-', '-') == _gitfame.__doc__.strip()

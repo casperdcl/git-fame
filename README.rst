@@ -114,6 +114,9 @@ On Windows, run:
     git config --global alias.fame "!python -m gitfame"
 
 This is probably not necessary on UNIX systems.
+On systems with a manpage viewer, ``git fame --help`` opens the installed manual.
+Use ``git-fame --help`` or ``git fame -h`` if the viewer cannot find the manual
+(for example, when the installation prefix is not on your manual search path).
 If ``git fame`` doesn't work after restarting the terminal on Linux & Mac OS, try (with single quotes):
 
 .. code:: sh
