@@ -393,12 +393,11 @@ Citation information: |DOI-URI|
    :target: https://snapcraft.io/git-fame
 .. |Docker| image:: https://img.shields.io/badge/docker-pull-blue.svg?logo=docker&logoColor=white
    :target: https://hub.docker.com/r/casperdcl/git-fame
-.. |Libraries-Rank| image:: https://img.shields.io/librariesio/sourcerank/pypi/git-fame.svg?color=green&logo=koding
-   :target: https://libraries.io/pypi/git-fame
-.. |Libraries-Dependents| image:: https://img.shields.io/librariesio/dependent-repos/pypi/git-fame.svg?logo=koding
+.. |Libraries-Rank| image:: https://img.shields.io/ossf-scorecard/github.com/casperdcl/git-fame?label=ossf&logo=koding&logoColor=white
+   :target: https://deps.dev/pypi/git-fame
+.. |Libraries-Dependents| image:: https://dependents.info/casperdcl/git-fame/badge
     :target: https://github.com/casperdcl/git-fame/network/dependents
-.. |OpenHub-Status| image:: https://www.openhub.net/p/git-fame/widgets/project_thin_badge?format=gif
-   :target: https://www.openhub.net/p/git-fame?ref=Thin+badge
+.. |OpenHub-Status| image:: https://sloc.xyz/github/casperdcl/git-fame/?category=cocomo
 .. |LICENCE| image:: https://img.shields.io/pypi/l/git-fame.svg?color=purple&logo=SPDX
    :target: https://raw.githubusercontent.com/casperdcl/git-fame/main/LICENCE
 .. |DOI-URI| image:: https://img.shields.io/badge/DOI-10.5281/zenodo.2544975-blue.svg?color=purple&logo=ORCID
