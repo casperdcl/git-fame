@@ -7,6 +7,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["gitfame"]
 
+[tool.setuptools.data-files]
+"share/man/man1" = ["git-fame.1"]
+
 [project.urls]
 repository = "https://github.com/casperdcl/git-fame"
 changelog = "https://github.com/casperdcl/git-fame/releases"
