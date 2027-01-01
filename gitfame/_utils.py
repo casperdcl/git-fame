@@ -1,3 +1,4 @@
+import codecs
 import logging
 import subprocess
 import sys
@@ -44,7 +45,13 @@ class TqdmStream:
 def check_output(*a, **k):
     log.debug(' '.join(a[0][3:]))
     k.setdefault('stdout', subprocess.PIPE)
-    return subprocess.Popen(*a, **k).communicate()[0].decode('utf-8', errors='replace') # nosec B603
+    with subprocess.Popen(*a, **k) as proc: # nosec B603
+        if proc.stdin or proc.stderr or proc.stdout is None:
+            return proc.communicate()[0].decode('utf-8', errors='replace')
+        output = ''
+        for chunk in codecs.iterdecode(iter(lambda: proc.stdout.read(32 * 1024), b''), 'utf-8', errors='replace'):
+            output += chunk
+        return output
 
 
 def get_mapper(max_workers=None, **tqdm_kwargs):
